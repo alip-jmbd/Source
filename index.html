@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Komarin Space</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background: radial-gradient(circle, #fffef7 0%, #fef5bd 100%);
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            font-family: sans-serif;
+            user-select: none;
+            touch-action: none;
+        }
+        #bg-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+        .tabletop {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            overflow: hidden;
+        }
+        .card {
+            position: absolute;
+            width: 260px;
+            height: 260px;
+            background: #ffffff;
+            padding: 12px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(234, 179, 8, 0.15);
+            border: 2px solid #fef08a;
+            cursor: grab;
+            transform-origin: center center;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .card:active {
+            cursor: grabbing;
+        }
+        .card img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #fffdf5;
+            border-radius: 10px;
+            pointer-events: none;
+        }
+        @media (max-width: 600px) {
+            .card {
+                width: 180px;
+                height: 180px;
+                padding: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+    <div class="tabletop" id="table-area"></div>
+
+    <script>
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        });
+
+        const mouse = { x: width / 2, y: height / 2, px: width / 2, py: height / 2, down: false };
+
+        const blob = {
+            x: width / 2,
+            y: height / 2,
+            targetX: width / 2,
+            targetY: height / 2,
+            radius: Math.min(width, height) * 0.28,
+            points: [],
+            numPoints: 32,
+            elasticity: 0.03,
+            damping: 0.88
+        };
+
+        for (let i = 0; i < blob.numPoints; i++) {
+            const angle = (i / blob.numPoints) * Math.PI * 2;
+            blob.points.push({
+                x: blob.x + Math.cos(angle) * blob.radius,
+                y: blob.y + Math.sin(angle) * blob.radius,
+                ox: Math.cos(angle) * blob.radius,
+                oy: Math.sin(angle) * blob.radius,
+                vx: 0,
+                vy: 0
+            });
+        }
+
+        const urls = [
+            "https://s1.nefusoft.my.id/files/BQACAgUAAyEGAATJMpPgAAIBd2oqNXOJY5NKw-nE6EujoLKNtDiXAALQHAAC5mJRVWLsqy5bMYVfOwQ.webp",
+            "https://s1.nefusoft.my.id/files/BQACAgUAAyEGAATJMpPgAAIBeGoqNcYi0lN_goi75C5R9vPb15aLAALUHAAC5mJRVQJ-hoTjmllzOwQ.webp",
+            "https://s1.nefusoft.my.id/files/BQACAgUAAyEGAATJMpPgAAIBeWoqNd_jqlAb2IUi3j6ENCF-U_31AALVHAAC5mJRVQWbfXagc-n9OwQ.webp",
+            "https://s1.nefusoft.my.id/files/BQACAgUAAyEGAATJMpPgAAIBemoqNevlpm_8LSddxfKJ_uV-fI98AALWHAAC5mJRVVdp-VkaJeZIOwQ.webp",
+            "https://s1.nefusoft.my.id/files/BQACAgUAAyEGAATJMpPgAAIBe2oqNfjysXstW7OAaBxXqRHl6nU3AALXHAAC5mJRVfh56iedRLjbOwQ.webp",
+            "https://s1.nefusoft.my.id/files/BQACAgUAAyEGAATJMpPgAAIBfGoqNgUuatGKtu90HnlprNXUTwXRAALYHAAC5mJRVc9I5qYrmPN9OwQ.webp",
+            "https://s1.nefusoft.my.id/files/BQACAgUAAyEGAATJMpPgAAIBfWoqNhIZySnCDnljmXF5bAOjpmlfAALZHAAC5mJRVWWCGuKTpvAGOwQ.webp",
+            "https://s1.nefusoft.my.id/files/BQACAgUAAyEGAATJMpPgAAIBfmoqNiEVu-CVL9hEgMcNmYkB4q3rAALbHAAC5mJRVU64BTo2Z2yrOwQ.webp",
+            "https://s1.nefusoft.my.id/files/BQACAgUAAyEGAATJMpPgAAIBf2oqNjD0m6kmulLVyDJWJF32LRYLAALcHAAC5mJRVQQf6JXOljvVOwQ.webp",
+            "https://s1.nefusoft.my.id/files/BQACAgUAAyEGAATJMpPgAAIBgGoqNmQ0aqk61IoiRJEFmtc8m3lRAALdHAAC5mJRVUpdye1GNs-OOwQ.webp",
+            "https://s1.nefusoft.my.id/files/BQACAgUAAyEGAATJMpPgAAIBgWoqNnUuMDsdn5s0UONITr9jKTfxAALeHAAC5mJRVR6Q681K-UrMOwQ.webp",
+            "https://s1.nefusoft.my.id/files/BQACAgUAAyEGAATJMpPgAAIBgmoqNn_WawePmZD2MFxSL1OdzaYAA98cAALmYlFVOZuqWSPOeDA7BA.webp"
+        ];
+
+        const table = document.getElementById('table-area');
+        const cardData = [];
+        let maxZ = 1;
+
+        const cardWidth = window.innerWidth < 600 ? 180 : 260;
+        const cardHeight = window.innerWidth < 600 ? 180 : 260;
+
+        urls.forEach((url, idx) => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            
+            const img = document.createElement('img');
+            img.src = url;
+            card.appendChild(img);
+            table.appendChild(card);
+
+            const initialX = window.innerWidth / 2 - cardWidth / 2;
+            const initialY = -cardHeight - 100;
+
+            const d = {
+                element: card,
+                x: initialX,
+                y: initialY,
+                tx: initialX,
+                ty: initialY,
+                rot: 0,
+                targetRot: (Math.random() - 0.5) * 20,
+                isDragging: false,
+                dragOffsetX: 0,
+                dragOffsetY: 0,
+                width: cardWidth,
+                height: cardHeight
+            };
+
+            cardData.push(d);
+
+            setTimeout(() => {
+                card.style.opacity = '1';
+                d.tx = window.innerWidth / 2 - cardWidth / 2 + (Math.random() - 0.5) * 100;
+                d.ty = window.innerHeight / 2 - cardHeight / 2 + (Math.random() - 0.5) * 100;
+            }, idx * 150);
+
+            const startDrag = (clientX, clientY) => {
+                d.isDragging = true;
+                maxZ++;
+                card.style.zIndex = maxZ;
+                d.dragOffsetX = clientX - d.x;
+                d.dragOffsetY = clientY - d.y;
+            };
+
+            card.addEventListener('mousedown', (e) => {
+                startDrag(e.clientX, e.clientY);
+            });
+
+            card.addEventListener('touchstart', (e) => {
+                const touch = e.touches[0];
+                startDrag(touch.clientX, touch.clientY);
+            });
+        });
+
+        const handleMove = (clientX, clientY) => {
+            mouse.x = clientX;
+            mouse.y = clientY;
+
+            cardData.forEach(d => {
+                if (d.isDragging) {
+                    d.tx = clientX - d.dragOffsetX;
+                    d.ty = clientY - d.dragOffsetY;
+                    d.targetRot = (d.tx - d.x) * 0.12;
+                }
+            });
+        };
+
+        window.addEventListener('mousemove', (e) => {
+            handleMove(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('touchmove', (e) => {
+            const touch = e.touches[0];
+            handleMove(touch.clientX, touch.clientY);
+        }, { passive: true });
+
+        const endDrag = () => {
+            cardData.forEach(d => {
+                if (d.isDragging) {
+                    d.isDragging = false;
+                    d.targetRot = (Math.random() - 0.5) * 15;
+                }
+            });
+        };
+
+        window.addEventListener('mouseup', endDrag);
+        window.addEventListener('touchend', endDrag);
+
+        function updateSlime() {
+            blob.x += (blob.targetX - blob.x) * 0.08;
+            blob.y += (blob.targetY - blob.y) * 0.08;
+
+            blob.points.forEach((p) => {
+                const tx = blob.x + p.ox;
+                const ty = blob.y + p.oy;
+                p.vx += (tx - p.x) * blob.elasticity;
+                p.vy += (ty - p.y) * blob.elasticity;
+
+                const dx = p.x - mouse.x;
+                const dy = p.y - mouse.y;
+                const dist = Math.hypot(dx, dy) || 1;
+                const limit = 200;
+
+                if (dist < limit) {
+                    const force = (limit - dist) / limit;
+                    p.vx += (dx / dist) * force * 5;
+                    p.vy += (dy / dist) * force * 5;
+                }
+
+                p.vx *= blob.damping;
+                p.vy *= blob.damping;
+                p.x += p.vx;
+                p.y += p.vy;
+            });
+        }
+
+        function drawSlime() {
+            ctx.clearRect(0, 0, width, height);
+
+            ctx.beginPath();
+            const p0 = blob.points[0];
+            const pLast = blob.points[blob.points.length - 1];
+            ctx.moveTo((p0.x + pLast.x) / 2, (p0.y + pLast.y) / 2);
+
+            for (let i = 0; i < blob.points.length; i++) {
+                const next = blob.points[(i + 1) % blob.points.length];
+                const xc = (blob.points[i].x + next.x) / 2;
+                const yc = (blob.points[i].y + next.y) / 2;
+                ctx.quadraticCurveTo(blob.points[i].x, blob.points[i].y, xc, yc);
+            }
+            ctx.closePath();
+
+            let grad = ctx.createRadialGradient(blob.x - 30, blob.y - 30, 20, blob.x, blob.y, blob.radius * 1.3);
+            grad.addColorStop(0, '#fef08a');
+            grad.addColorStop(1, '#fde047');
+
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 6;
+            ctx.stroke();
+
+            const angle = Math.atan2(mouse.y - blob.y, mouse.x - blob.x);
+            const offset = Math.min(18, Math.hypot(mouse.x - blob.x, mouse.y - blob.y) * 0.05);
+            const eyeX = blob.x + Math.cos(angle) * offset;
+            const eyeY = blob.y + Math.sin(angle) * offset - 10;
+
+            const drawEye = (dx) => {
+                const ex = eyeX + dx;
+                const ey = eyeY;
+                ctx.fillStyle = '#be123c';
+                ctx.beginPath();
+                ctx.arc(ex, ey, 9, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(ex - 2.5, ey - 2.5, 3, 0, Math.PI * 2);
+                ctx.fill();
+            };
+
+            drawEye(-28);
+            drawEye(28);
+
+            ctx.fillStyle = 'rgba(251, 113, 133, 0.4)';
+            ctx.beginPath();
+            ctx.arc(eyeX - 30, eyeY + 12, 6, 0, Math.PI * 2);
+            ctx.arc(eyeX + 30, eyeY + 12, 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#be123c';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(eyeX, eyeY + 8, 7, 0, Math.PI, false);
+            ctx.stroke();
+        }
+
+        function loop() {
+            updateSlime();
+            drawSlime();
+
+            cardData.forEach(c => {
+                const prevX = c.x;
+                const prevY = c.y;
+
+                c.x += (c.tx - c.x) * 0.15;
+                c.y += (c.ty - c.y) * 0.15;
+
+                const vx = c.x - prevX;
+                const vy = c.y - prevY;
+                const speed = Math.hypot(vx, vy);
+
+                c.rot += (c.targetRot - c.rot) * 0.15;
+
+                const skewX = Math.max(-20, Math.min(20, vx * 0.4));
+                const skewY = Math.max(-20, Math.min(20, vy * 0.4));
+
+                const scaleX = 1 + Math.min(0.25, speed * 0.015);
+                const scaleY = 1 - Math.min(0.2, speed * 0.01);
+
+                c.element.style.transform = `translate3d(${c.x}px, ${c.y}px, 0) rotate(${c.rot}deg) skew(${skewX}deg, ${skewY}deg) scale(${scaleX}, ${scaleY})`;
+            });
+
+            requestAnimationFrame(loop);
+        }
+
+        setInterval(() => {
+            blob.targetX = width / 2 + Math.sin(Date.now() * 0.0006) * 45;
+            blob.targetY = height / 2 + Math.cos(Date.now() * 0.0008) * 30;
+        }, 30);
+
+        loop();
+    </script>
+</body>
+</html>
